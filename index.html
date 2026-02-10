@@ -1,0 +1,446 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SYSTÈME D'ARCHIVES SÉCURISÉ</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            background: #000;
+            color: #ff0000;
+            font-family: 'Courier New', monospace;
+            /* CORRECTION ICI : On autorise le défilement vertical et on rend le scroll fluide sur mobile */
+            overflow-y: auto;
+            overflow-x: hidden;
+            -webkit-overflow-scrolling: touch;
+            cursor: default;
+        }
+
+        .container {
+            /* Changement ici pour éviter que le contenu soit écrasé sur petit écran */
+            min-height: 100vh;
+            padding: 20px; /* Réduit un peu pour mobile */
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            max-width: 900px;
+            margin: 0 auto;
+        }
+
+        .screen {
+            display: none;
+            animation: fadeIn 0.5s;
+        }
+
+        .screen.active {
+            display: block;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; }
+            to { opacity: 1; }
+        }
+
+        /* Password Screen */
+        .login-header {
+            font-size: 14px;
+            margin-bottom: 30px;
+            line-height: 1.6;
+            text-shadow: 0 0 10px rgba(255, 0, 0, 0.5);
+            white-space: pre; /* Garde la mise en forme du cadre ASCII */
+            overflow-x: auto;
+        }
+
+        .login-prompt {
+            margin: 20px 0;
+            font-size: 16px;
+        }
+
+        #passwordInput {
+            background: #000;
+            border: 2px solid #ff0000;
+            color: #ff0000;
+            font-family: 'Courier New', monospace;
+            font-size: 18px;
+            padding: 10px 15px;
+            width: 100%; /* S'adapte mieux sur mobile */
+            max-width: 250px;
+            outline: none;
+            letter-spacing: 3px;
+        }
+
+        #passwordInput:focus {
+            box-shadow: 0 0 15px rgba(255, 0, 0, 0.6);
+        }
+
+        .error-message {
+            color: #ff0000;
+            margin-top: 15px;
+            font-size: 14px;
+            opacity: 0;
+            transition: opacity 0.3s;
+        }
+
+        .error-message.show {
+            opacity: 1;
+        }
+
+        /* File List Screen */
+        .file-header {
+            font-size: 12px;
+            margin-bottom: 30px;
+            opacity: 0.8;
+            white-space: pre;
+        }
+
+        .file-list {
+            list-style: none;
+            font-size: 16px;
+        }
+
+        .file-item {
+            padding: 12px 0; /* Un peu plus large pour faciliter le clic au doigt */
+            cursor: pointer;
+            transition: all 0.2s;
+            position: relative;
+            padding-left: 20px;
+        }
+
+        .file-item:hover {
+            text-shadow: 0 0 8px rgba(255, 0, 0, 0.8);
+            padding-left: 25px;
+        }
+
+        .file-item:before {
+            content: '> ';
+            position: absolute;
+            left: 0;
+            opacity: 0;
+            transition: opacity 0.2s;
+        }
+
+        .file-item:hover:before {
+            opacity: 1;
+        }
+
+        .file-item.corrupted {
+            color: #aa0000;
+        }
+
+        /* Narrative Screen */
+        .narrative-text {
+            font-size: 15px;
+            line-height: 1.8;
+            white-space: pre-wrap;
+            text-shadow: 0 0 5px rgba(255, 0, 0, 0.3);
+            margin-bottom: 20px;
+        }
+
+        .view-image-btn {
+            background: #ff0000;
+            color: #000;
+            border: none;
+            padding: 12px 30px;
+            font-family: 'Courier New', monospace;
+            font-size: 16px;
+            cursor: pointer;
+            margin-top: 20px;
+            transition: all 0.3s;
+            text-transform: uppercase;
+            font-weight: bold;
+            letter-spacing: 2px;
+            display: none;
+        }
+
+        .view-image-btn.show {
+            display: inline-block;
+            animation: pulseBtn 2s infinite;
+        }
+
+        @keyframes pulseBtn {
+            0%, 100% { box-shadow: 0 0 10px rgba(255, 0, 0, 0.5); }
+            50% { box-shadow: 0 0 25px rgba(255, 0, 0, 1); }
+        }
+
+        /* Modal */
+        .modal {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100vw;
+            height: 100vh;
+            background: rgba(0, 0, 0, 0.95);
+            display: none;
+            align-items: center;
+            justify-content: center;
+            z-index: 1000;
+            animation: fadeIn 0.3s;
+        }
+
+        .modal.active {
+            display: flex;
+        }
+
+        .modal-content {
+            position: relative;
+            max-width: 90%;
+            max-height: 80%;
+            animation: shakeModal 0.5s;
+        }
+
+        @keyframes shakeModal {
+            0%, 100% { transform: translate(0, 0); }
+            10%, 30%, 50%, 70%, 90% { transform: translate(-3px, 3px); }
+            20%, 40%, 60%, 80% { transform: translate(3px, -3px); }
+        }
+
+        .modal-content img {
+            width: 100%;
+            height: auto;
+            display: block;
+            border: 3px solid #ff0000;
+            box-shadow: 0 0 50px rgba(255, 0, 0, 0.8);
+        }
+
+        .modal-close {
+            position: absolute;
+            top: -45px;
+            right: 0;
+            background: #ff0000;
+            color: #000;
+            border: none;
+            width: 35px;
+            height: 35px;
+            font-size: 24px;
+            cursor: pointer;
+            font-weight: bold;
+        }
+
+        /* Glitch effect */
+        @keyframes glitch {
+            0% { transform: translate(0); }
+            20% { transform: translate(-2px, 2px); }
+            40% { transform: translate(-2px, -2px); }
+            60% { transform: translate(2px, 2px); }
+            80% { transform: translate(2px, -2px); }
+            100% { transform: translate(0); }
+        }
+
+        .glitch {
+            animation: glitch 0.3s infinite;
+        }
+
+        .typing-cursor {
+            display: inline-block;
+            width: 10px;
+            height: 18px;
+            background: #ff0000;
+            animation: blink 1s infinite;
+            margin-left: 2px;
+        }
+
+        @keyframes blink {
+            0%, 49% { opacity: 1; }
+            50%, 100% { opacity: 0; }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div id="passwordScreen" class="screen active">
+            <div class="login-header">
+╔═══════════════════════════════════════════════╗
+║  SYSTÈME D'ARCHIVES SÉCURISÉ - v2.4.7         ║
+║  FREDDY FAZBEAR'S PIZZA - DIVISION RECHERCHE ║
+║  ACCÈS RESTREINT - AUTORISATION REQUISE       ║
+╚═══════════════════════════════════════════════╝
+            </div>
+            <div class="login-prompt">
+ENTREZ LE CODE D'ACCÈS : <input type="password" id="passwordInput" maxlength="4" autofocus>
+            </div>
+            <div class="error-message" id="errorMessage">
+> ACCÈS REFUSÉ - CODE INVALIDE
+            </div>
+        </div>
+
+        <div id="fileListScreen" class="screen">
+            <div class="file-header">
+╔═══════════════════════════════════════════════╗
+║  ARCHIVES ACCESSIBLES - 3 FICHIERS TROUVÉS   ║
+╚═══════════════════════════════════════════════╝
+
+SÉLECTIONNEZ UN FICHIER :
+            </div>
+            <ul class="file-list">
+                <li class="file-item corrupted" data-file="log">log_1974.bin</li>
+                <li class="file-item corrupted" data-file="audio">audio_subject_A.wav</li>
+                <li class="file-item" data-file="shiro">SHIRO_WILLVER_1976.txt</li>
+            </ul>
+        </div>
+
+        <div id="narrativeScreen" class="screen">
+            <div class="narrative-text" id="narrativeText"></div>
+            <button class="view-image-btn" id="viewImageBtn">VOIR IMAGE</button>
+        </div>
+    </div>
+
+    <div class="modal" id="imageModal">
+        <div class="modal-content">
+            <button class="modal-close" id="closeModal">×</button>
+            <img src="https://i.pinimg.com/1200x/97/38/34/9738344a7b2358cfee8c1dc102f8f13f.jpg" alt="Shiro Willver">
+        </div>
+    </div>
+
+    <script>
+        // Ton script JavaScript est conservé tel quel car il fonctionne parfaitement.
+        const audioContext = new (window.AudioContext || window.webkitAudioContext)();
+        let ambienceInterval;
+
+        function playTypingSound() {
+            const oscillator = audioContext.createOscillator();
+            const gainNode = audioContext.createGain();
+            oscillator.connect(gainNode);
+            gainNode.connect(audioContext.destination);
+            oscillator.frequency.value = 800;
+            oscillator.type = 'square';
+            gainNode.gain.setValueAtTime(0.05, audioContext.currentTime);
+            gainNode.gain.exponentialRampToValueAtTime(0.01, audioContext.currentTime + 0.05);
+            oscillator.start(audioContext.currentTime);
+            oscillator.stop(audioContext.currentTime + 0.05);
+        }
+
+        function startAmbience() {
+            const createDrone = (freq) => {
+                const osc = audioContext.createOscillator();
+                const gain = audioContext.createGain();
+                osc.connect(gain);
+                gain.connect(audioContext.destination);
+                osc.frequency.value = freq;
+                osc.type = 'sine';
+                gain.gain.value = 0.02;
+                osc.start();
+                return { osc, gain };
+            };
+            const drone1 = createDrone(60);
+            const drone2 = createDrone(90);
+            let time = 0;
+            ambienceInterval = setInterval(() => {
+                time += 0.1;
+                drone1.gain.gain.value = 0.02 + Math.sin(time) * 0.01;
+                drone2.gain.gain.value = 0.02 + Math.cos(time * 1.3) * 0.01;
+            }, 100);
+        }
+
+        function playScreamSound() {
+            const oscillator = audioContext.createOscillator();
+            const gainNode = audioContext.createGain();
+            oscillator.connect(gainNode);
+            gainNode.connect(audioContext.destination);
+            oscillator.frequency.value = 200;
+            oscillator.type = 'sawtooth';
+            gainNode.gain.setValueAtTime(0.2, audioContext.currentTime);
+            gainNode.gain.exponentialRampToValueAtTime(0.01, audioContext.currentTime + 0.5);
+            oscillator.frequency.exponentialRampToValueAtTime(600, audioContext.currentTime + 0.3);
+            oscillator.start(audioContext.currentTime);
+            oscillator.stop(audioContext.currentTime + 0.5);
+        }
+
+        const narrativeContent = `SUJET : SHIRO WILLVER\nDATE : 22 MARS 1976\nLOCALISATION : FREDDY FAZBEAR'S PIZZA\n\nLe sujet s'est rendu dans l'établissement avec sa famille.\nÀ 22:37, le sujet a disparu sans laisser de traces.\n\nAucun signe de lutte. Aucun corps retrouvé.\n\nLes caméras de sécurité ont continué à détecter une activité après la disparition.\nDes voix ont été enregistrées dans des zones vides.\nLes enfants semblent suivre ces voix sans peur.\n\nLe sujet ne montre aucun comportement hostile.\nIl guide. Il protège.\n\nLes adultes qui tentent d'intervenir ne quittent jamais la pizzeria.\n\nLe sujet est conscient.\nLe sujet observe.\n\nSTATUT DE L'ARCHIVE : CORROMPUE`;
+
+        const passwordInput = document.getElementById('passwordInput');
+        const errorMessage = document.getElementById('errorMessage');
+        const passwordScreen = document.getElementById('passwordScreen');
+        const fileListScreen = document.getElementById('fileListScreen');
+
+        passwordInput.addEventListener('keypress', (e) => {
+            if (e.key === 'Enter') {
+                playTypingSound();
+                if (passwordInput.value === '4782') {
+                    passwordScreen.classList.remove('active');
+                    fileListScreen.classList.add('active');
+                    startAmbience();
+                } else {
+                    errorMessage.classList.add('show');
+                    passwordInput.value = '';
+                    setTimeout(() => errorMessage.classList.remove('show'), 2000);
+                }
+            }
+        });
+
+        const fileItems = document.querySelectorAll('.file-item');
+        const narrativeScreen = document.getElementById('narrativeScreen');
+        const narrativeText = document.getElementById('narrativeText');
+        const viewImageBtn = document.getElementById('viewImageBtn');
+
+        fileItems.forEach(item => {
+            item.addEventListener('click', () => {
+                playTypingSound();
+                const fileType = item.dataset.file;
+                if (fileType === 'shiro') {
+                    fileListScreen.classList.remove('active');
+                    narrativeScreen.classList.add('active');
+                    typeText();
+                } else {
+                    const temp = item.textContent;
+                    item.textContent = '> FILE CORRUPTED';
+                    item.classList.add('glitch');
+                    setTimeout(() => {
+                        item.textContent = temp;
+                        item.classList.remove('glitch');
+                    }, 1000);
+                }
+            });
+        });
+
+        function typeText() {
+            let index = 0;
+            narrativeText.textContent = '';
+            const cursor = document.createElement('span');
+            cursor.className = 'typing-cursor';
+            narrativeText.appendChild(cursor);
+            function type() {
+                if (index < narrativeContent.length) {
+                    playTypingSound();
+                    const char = narrativeContent[index];
+                    const textNode = document.createTextNode(char);
+                    narrativeText.insertBefore(textNode, cursor);
+                    index++;
+                    setTimeout(type, 30 + Math.random() * 40);
+                } else {
+                    cursor.remove();
+                    viewImageBtn.classList.add('show');
+                }
+            }
+            type();
+        }
+
+        const imageModal = document.getElementById('imageModal');
+        const closeModal = document.getElementById('closeModal');
+
+        viewImageBtn.addEventListener('click', () => {
+            playScreamSound();
+            imageModal.classList.add('active');
+            document.body.style.background = '#fff';
+            setTimeout(() => {
+                document.body.style.background = '#000';
+            }, 100);
+        });
+
+        closeModal.addEventListener('click', () => {
+            imageModal.classList.remove('active');
+        });
+
+        imageModal.addEventListener('click', (e) => {
+            if (e.target === imageModal) {
+                imageModal.classList.remove('active');
+            }
+        });
+    </script>
+</body>
+</html>
